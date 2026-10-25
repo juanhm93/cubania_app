@@ -7,6 +7,7 @@ class ApiException implements Exception {
     required this.message,
     this.statusCode,
     this.fieldErrors = const {},
+    this.data = const {},
   });
 
   /// Builds an [ApiException] from any error thrown by Dio.
@@ -28,9 +29,12 @@ class ApiException implements Exception {
     final statusCode = response.statusCode;
     final data = response.data;
     final fieldErrors = <String, String>{};
+    var body = const <String, dynamic>{};
     String? serverMessage;
 
     if (data is Map) {
+      body = Map<String, dynamic>.from(data);
+
       final message = data['message'];
       if (message is String && message.isNotEmpty) {
         serverMessage = message;
@@ -50,6 +54,7 @@ class ApiException implements Exception {
       message: _messageFor(statusCode, serverMessage),
       statusCode: statusCode,
       fieldErrors: fieldErrors,
+      data: body,
     );
   }
 
@@ -62,9 +67,18 @@ class ApiException implements Exception {
   /// First validation message per field (for example `code`, `email`).
   final Map<String, String> fieldErrors;
 
+  /// The JSON body of the error response, for flags specific to one endpoint
+  /// (for example `locked` when today's review was already used).
+  final Map<String, dynamic> data;
+
   bool get isUnauthenticated => statusCode == 401;
 
   bool get isForbidden => statusCode == 403;
+
+  bool get isNotFound => statusCode == 404;
+
+  /// The resource is no longer available, such as a review session whose time ran out.
+  bool get isGone => statusCode == 410;
 
   bool get isConnectionError => statusCode == null;
 

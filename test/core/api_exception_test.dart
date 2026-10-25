@@ -35,6 +35,31 @@ void main() {
     expect(exception.message, startsWith('El código no es válido'));
   });
 
+  test('keeps the response body for endpoint-specific flags', () {
+    final exception = ApiException.fromDioException(
+      _withResponse(409, {
+        'message': 'Ya usaste tu repaso de hoy. Vuelve mañana.',
+        'locked': true,
+      }),
+    );
+
+    expect(exception.data['locked'], isTrue);
+    expect(exception.message, 'Ya usaste tu repaso de hoy. Vuelve mañana.');
+  });
+
+  test('flags 404 and 410 responses', () {
+    expect(
+      ApiException.fromDioException(_withResponse(404, null)).isNotFound,
+      isTrue,
+    );
+    expect(
+      ApiException.fromDioException(
+        _withResponse(410, {'message': 'Se acabó el tiempo de este repaso.'}),
+      ).isGone,
+      isTrue,
+    );
+  });
+
   test('treats a missing response as a connection error', () {
     final exception = ApiException.fromDioException(
       DioException(
