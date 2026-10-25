@@ -5,6 +5,11 @@ import 'package:cubania_app/core/network/api_exception.dart';
 import 'package:cubania_app/features/auth/data/auth_repository.dart';
 import 'package:cubania_app/features/auth/domain/student_identifier.dart';
 import 'package:cubania_app/features/auth/domain/student_profile.dart';
+import 'package:cubania_app/features/review/data/review_repository.dart';
+import 'package:cubania_app/features/review/domain/review_quiz.dart';
+import 'package:cubania_app/features/review/domain/review_session.dart';
+import 'package:cubania_app/features/review/domain/review_song.dart';
+import 'package:cubania_app/features/review/domain/review_today.dart';
 import 'package:dio/dio.dart';
 
 const sampleStudentJson = <String, dynamic>{
@@ -182,5 +187,116 @@ class FakeAuthRepository extends AuthRepository {
   Future<void> logout() async {
     logoutCalls++;
     if (logoutError != null) throw logoutError!;
+  }
+}
+
+/// In-memory stand-in for [ReviewRepository]. Each call answers with the field
+/// of the same name, or throws its `...Error`, and records what was sent.
+class FakeReviewRepository extends ReviewRepository {
+  FakeReviewRepository() : super(Dio());
+
+  ReviewToday today = ReviewToday.fromJson(reviewTodayJson());
+  ApiException? todayError;
+  int todayCalls = 0;
+
+  ReviewSession session = ReviewSession.fromJson(reviewSessionJson());
+  ApiException? startError;
+
+  List<ReviewFigure> figureOptions = [
+    ReviewFigure.fromJson(sampleFigureJson),
+    ReviewFigure.fromJson(sampleEarlierFigureJson),
+    ReviewFigure.fromJson({...sampleFigureJson, 'id': 13, 'name': 'Sombrero'}),
+  ];
+  ApiException? figureOptionsError;
+  List<int>? selectedFigureIds;
+  final List<int> viewedFigureIds = [];
+
+  /// Answered in order by `fetchNextQuestion`; null (or running out) ends the quiz.
+  List<QuizQuestion?> questions = [
+    QuizQuestion.fromJson(sampleQuizQuestionJson),
+  ];
+  QuizAnswerResult answerResult = const QuizAnswerResult(
+    isCorrect: true,
+    correctOptionId: 70,
+    answeredCount: 1,
+    quizMax: 5,
+  );
+  ApiException? answerError;
+  final List<int> answeredOptionIds = [];
+
+  List<ReviewSong> songs = [ReviewSong.fromJson(sampleSongJson)];
+  ReviewStreak completedStreak = ReviewStreak.fromJson(
+    reviewStreakJson(current: 4),
+  );
+  int completeCalls = 0;
+
+  @override
+  Future<ReviewToday> fetchToday() async {
+    todayCalls++;
+    if (todayError != null) throw todayError!;
+    return today;
+  }
+
+  @override
+  Future<ReviewSession> startSession() async {
+    if (startError != null) throw startError!;
+    return session;
+  }
+
+  @override
+  Future<List<ReviewFigure>> fetchFigureOptions(int sessionId) async {
+    if (figureOptionsError != null) throw figureOptionsError!;
+    return figureOptions;
+  }
+
+  @override
+  Future<List<ReviewFigure>> selectFigures(
+    int sessionId,
+    List<int> figureIds,
+  ) async {
+    selectedFigureIds = figureIds;
+    return [
+      for (final figure in figureOptions)
+        if (figureIds.contains(figure.id)) figure,
+    ];
+  }
+
+  @override
+  Future<void> recordFigureView(int sessionId, int figureId) async {
+    viewedFigureIds.add(figureId);
+  }
+
+  @override
+  Future<QuizQuestion?> fetchNextQuestion(int sessionId) async {
+    return questions.isEmpty ? null : questions.removeAt(0);
+  }
+
+  @override
+  Future<QuizAnswerResult> answerQuestion({
+    required int sessionId,
+    required int questionId,
+    required int optionId,
+  }) async {
+    answeredOptionIds.add(optionId);
+    if (answerError != null) throw answerError!;
+    return answerResult;
+  }
+
+  @override
+  Future<List<ReviewSong>> fetchSongs(int sessionId) async => songs;
+
+  @override
+  Future<ReviewCompletion> completeSession(int sessionId) async {
+    completeCalls++;
+    return ReviewCompletion(
+      session: ReviewSession.fromJson(
+        reviewSessionJson(
+          id: sessionId,
+          nextStep: 'completed',
+          completedAt: '2026-10-25T14:20:00+00:00',
+        ),
+      ),
+      streak: completedStreak,
+    );
   }
 }
