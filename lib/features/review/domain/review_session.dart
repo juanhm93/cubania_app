@@ -144,6 +144,7 @@ class ReviewFigure {
     this.description,
     this.videoUrl,
     this.youtubeVideoId,
+    this.video = const FigureVideoFile.none(),
   });
 
   factory ReviewFigure.fromJson(Map<String, dynamic> json) {
@@ -155,6 +156,7 @@ class ReviewFigure {
       description: json['description'] as String?,
       videoUrl: json['video_url'] as String?,
       youtubeVideoId: json['youtube_video_id'] as String?,
+      video: FigureVideoFile.fromJson(json['video'] as Map<String, dynamic>?),
     );
   }
 
@@ -169,4 +171,70 @@ class ReviewFigure {
 
   /// Ready for the player; null when the figure has no YouTube video.
   final String? youtubeVideoId;
+
+  /// The figure's own MP4 in the bucket ("Canal 2").
+  final FigureVideoFile video;
+
+  /// YouTube ("Canal 1"), the MP4 ("Canal 2") or both.
+  bool get hasAnyVideo => youtubeVideoId != null || video.available;
+}
+
+/// The figure's own MP4 in the private bucket ("Canal 2"). Never carries the
+/// URL: it is signed, expires, and is asked for only when Canal 2 is used.
+class FigureVideoFile {
+  const FigureVideoFile({
+    required this.available,
+    required this.version,
+    this.sizeBytes,
+    this.durationSeconds,
+  });
+
+  const FigureVideoFile.none()
+    : available = false,
+      version = 0,
+      sizeBytes = null,
+      durationSeconds = null;
+
+  /// Older responses have no `video` block: no MP4.
+  factory FigureVideoFile.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const FigureVideoFile.none();
+
+    return FigureVideoFile(
+      available: json['available'] as bool? ?? false,
+      version: json['version'] as int? ?? 0,
+      sizeBytes: json['size_bytes'] as int?,
+      durationSeconds: json['duration_seconds'] as int?,
+    );
+  }
+
+  final bool available;
+  final int version;
+  final int? sizeBytes;
+  final int? durationSeconds;
+}
+
+/// A signed, temporary URL to play a figure's MP4. It never outlives the
+/// session. Use it as is, without the API's headers: they break the signature.
+class FigureVideoUrl {
+  const FigureVideoUrl({
+    required this.url,
+    required this.expiresAt,
+    this.version,
+  });
+
+  factory FigureVideoUrl.fromJson(Map<String, dynamic> json) {
+    return FigureVideoUrl(
+      url: json['url'] as String,
+      expiresAt: DateTime.parse(json['expires_at'] as String),
+      version: json['version'] as int?,
+    );
+  }
+
+  final String url;
+  final DateTime expiresAt;
+  final int? version;
+
+  /// True when the URL expires within [margin], so it is not worth using.
+  bool expiresSoon({Duration margin = const Duration(minutes: 1)}) =>
+      DateTime.now().add(margin).isAfter(expiresAt);
 }

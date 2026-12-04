@@ -89,6 +89,31 @@ const sampleSongAudioUrlJson = <String, dynamic>{
   'filename': 'la-vida-es-un-carnaval.mp3',
 };
 
+/// A figure with only its own MP4 in the bucket ("Canal 2"), no YouTube.
+const sampleFileOnlyFigureJson = <String, dynamic>{
+  'id': 44,
+  'level_id': 3,
+  'level_name': 'Básico 1',
+  'name': 'Sombrero',
+  'description': null,
+  'video_url': null,
+  'youtube_video_id': null,
+  'video': {
+    'available': true,
+    'size_bytes': 48211234,
+    'duration_seconds': 74,
+    'version': 3,
+  },
+};
+
+const sampleFigureVideoUrlJson = <String, dynamic>{
+  'url': 'https://r2.test/level-contents/44/sombrero.mp4?X-Amz-Signature=abc',
+  'expires_at': '2026-10-25T14:30:00+00:00',
+  'size_bytes': 48211234,
+  'version': 3,
+  'filename': 'sombrero.mp4',
+};
+
 Map<String, dynamic> reviewSessionJson({
   int id = 9,
   String nextStep = 'select_figures',
@@ -254,6 +279,10 @@ class FakeReviewRepository extends ReviewRepository {
   List<ReviewSong> songs = [ReviewSong.fromJson(sampleSongJson)];
   int songsCalls = 0;
   final List<({int songId, SongAudioPurpose purpose})> audioUrlRequests = [];
+
+  /// `(sessionId, figureId)` of every MP4 URL asked for.
+  final List<(int, int)> figureVideoUrlRequests = [];
+  ApiException? figureVideoUrlError;
   ReviewStreak completedStreak = ReviewStreak.fromJson(
     reviewStreakJson(current: 4),
   );
@@ -332,6 +361,18 @@ class FakeReviewRepository extends ReviewRepository {
   }) async {
     audioUrlRequests.add((songId: songId, purpose: purpose));
     return ReviewSongAudioUrl.fromJson(sampleSongAudioUrlJson);
+  }
+
+  @override
+  Future<FigureVideoUrl> fetchFigureVideoUrl(
+    int sessionId,
+    int figureId,
+  ) async {
+    figureVideoUrlRequests.add((sessionId, figureId));
+    final error = figureVideoUrlError;
+    if (error != null) throw error;
+
+    return FigureVideoUrl.fromJson(sampleFigureVideoUrlJson);
   }
 
   @override

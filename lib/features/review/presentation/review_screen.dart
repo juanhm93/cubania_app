@@ -172,6 +172,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           onPrevious: controller.previousFigure,
           onNext: controller.nextFigure,
           onGoToMusic: controller.goToMusic,
+          onLoadVideoUrl: controller.loadFigureVideoUrl,
         ),
         null => const SizedBox.shrink(),
       },

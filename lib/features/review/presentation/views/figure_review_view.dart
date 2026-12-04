@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/cubania_ui.dart';
 import '../../domain/review_session.dart';
-import '../widgets/figure_video_player.dart';
+import '../widgets/review_player/review_video_player.dart';
 import '../widgets/stage_layout.dart';
 
 /// One of the chosen figures, with its video. The student can go back and
@@ -20,6 +20,7 @@ class FigureReviewView extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.onGoToMusic,
+    required this.onLoadVideoUrl,
   });
 
   final ReviewFigure figure;
@@ -32,6 +33,10 @@ class FigureReviewView extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onGoToMusic;
+
+  /// A fresh signed URL for the figure's MP4 ("Canal 2"), asked for only when
+  /// the student plays that channel.
+  final Future<FigureVideoUrl> Function(int figureId) onLoadVideoUrl;
 
   bool get _isLast => index >= total - 1;
 
@@ -51,7 +56,6 @@ class FigureReviewView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final videoId = figure.youtubeVideoId;
     final levelName = figure.levelName;
 
     final details = Padding(
@@ -131,11 +135,15 @@ class FigureReviewView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
           child: _FigureProgress(total: total, current: index),
         ),
-        if (videoId != null)
+        if (figure.hasAnyVideo)
           // A new player per figure: going back restarts the video.
-          FigureVideoPlayer(
+          ReviewVideoPlayer(
             key: ValueKey(figure.id),
-            videoId: videoId,
+            title: figure.name,
+            youtubeVideoId: figure.youtubeVideoId,
+            loadFileUrl: figure.video.available
+                ? () => onLoadVideoUrl(figure.id)
+                : null,
             details: details,
           )
         else
