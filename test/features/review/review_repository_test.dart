@@ -273,6 +273,53 @@ void main() {
     expect(lastRequest().data, {'purpose': 'download'});
   });
 
+  test(
+    'fetchFigureVideoUrl asks for the MP4 of a figure of the session',
+    () async {
+      setUpWith((_) => (status: 200, body: {'data': sampleFigureVideoUrlJson}));
+
+      final videoUrl = await repository.fetchFigureVideoUrl(9, 44);
+
+      expect(lastRequest().method, 'POST');
+      expect(lastRequest().path, '/review/sessions/9/figures/44/video-url');
+      expect(videoUrl.url, startsWith('https://r2.test/'));
+      expect(videoUrl.expiresAt, DateTime.utc(2026, 10, 25, 14, 30));
+      expect(videoUrl.version, 3);
+    },
+  );
+
+  test(
+    'fetchFigureVideoUrl turns a figure without MP4 into an error',
+    () async {
+      setUpWith((_) => (status: 404, body: {'message': 'Not Found'}));
+
+      expect(
+        () => repository.fetchFigureVideoUrl(9, 12),
+        throwsA(
+          isA<ApiException>().having((e) => e.statusCode, 'statusCode', 404),
+        ),
+      );
+    },
+  );
+
+  test('a figure reads its MP4 block, and older answers without it', () {
+    final withFile = ReviewFigure.fromJson(sampleFileOnlyFigureJson);
+    final youtubeOnly = ReviewFigure.fromJson(sampleFigureJson);
+    final none = ReviewFigure.fromJson(sampleEarlierFigureJson);
+
+    expect(withFile.video.available, isTrue);
+    expect(withFile.video.version, 3);
+    expect(withFile.video.sizeBytes, 48211234);
+    expect(withFile.video.durationSeconds, 74);
+    expect(withFile.hasAnyVideo, isTrue);
+
+    expect(youtubeOnly.video.available, isFalse);
+    expect(youtubeOnly.hasAnyVideo, isTrue);
+
+    expect(none.video.available, isFalse);
+    expect(none.hasAnyVideo, isFalse);
+  });
+
   test('fetchSongs accepts a song without artist', () async {
     setUpWith(
       (_) => (

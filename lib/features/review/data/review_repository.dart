@@ -128,6 +128,23 @@ class ReviewRepository {
     return ReviewSongAudioUrl.fromJson(body['data'] as Map<String, dynamic>);
   }
 
+  /// A signed URL to play the figure's own MP4 ("Canal 2"). Only for figures
+  /// chosen in this session; it expires with the session, so ask for it just
+  /// before playing and never store it.
+  ///
+  /// Answers 404 when the figure was not chosen or has no MP4, and 410 once
+  /// the session's time ran out.
+  Future<FigureVideoUrl> fetchFigureVideoUrl(
+    int sessionId,
+    int figureId,
+  ) async {
+    final body = await _post(
+      '/review/sessions/$sessionId/figures/$figureId/video-url',
+    );
+
+    return FigureVideoUrl.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
   /// Counts the day in the streak. Allowed after the time ran out, as long as
   /// the student chose their figures.
   Future<ReviewCompletion> completeSession(int sessionId) async {

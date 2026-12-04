@@ -1,3 +1,4 @@
+import 'package:cubania_app/core/network/api_exception.dart';
 import 'package:cubania_app/features/review/application/review_controller.dart';
 import 'package:cubania_app/features/review/data/review_local_store.dart';
 import 'package:cubania_app/features/review/domain/review_session.dart';
@@ -11,7 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fakes.dart';
 
 // Figures with a YouTube video are left out: the player needs a WebView,
-// which widget tests don't have.
+// which widget tests don't have. The MP4 ("Canal 2") is tested with a URL
+// that fails, so no video plugin is needed either.
 void main() {
   late FakeReviewRepository repository;
 
@@ -168,6 +170,32 @@ void main() {
 
     expect(repository.viewedFigureIds, [31]);
     expect(find.text('Canciones para practicar'), findsOneWidget);
+  });
+
+  testWidgets('a figure with only its MP4 gets the player on Canal 2', (
+    tester,
+  ) async {
+    repository
+      ..today = inProgressAt(
+        'review_figures',
+        selectedFigures: const [sampleFileOnlyFigureJson],
+      )
+      // Fails, so the test needs no video plugin.
+      ..figureVideoUrlError = const ApiException(
+        message: 'No disponible',
+        statusCode: 503,
+      );
+
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sombrero'), findsOneWidget);
+    expect(repository.figureVideoUrlRequests, [(9, 44)]);
+    expect(find.text('Canal 2'), findsNothing);
+    expect(
+      find.text('No se pudo cargar el video. Toca para reintentar'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a used day shows when the next review opens', (tester) async {

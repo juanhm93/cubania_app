@@ -281,6 +281,18 @@ class ReviewController extends Notifier<ReviewState> {
     return _repository.fetchSongAudioUrl(songId, purpose: purpose);
   }
 
+  /// A fresh signed URL for the MP4 of [figureId] in the current session.
+  /// Does not change the state: the video player handles its own loading and
+  /// errors.
+  Future<FigureVideoUrl> loadFigureVideoUrl(int figureId) {
+    final session = state.session;
+    if (session == null) {
+      return Future.error(StateError('No hay una sesión de repaso activa.'));
+    }
+
+    return _repository.fetchFigureVideoUrl(session.id, figureId);
+  }
+
   /// Finishes the session and counts the day in the streak.
   Future<void> finish() => _run(() async {
     final session = state.session;
