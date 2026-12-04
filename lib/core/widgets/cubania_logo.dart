@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// The Cubanía logo: purple on light themes, white on dark ones.
+import '../theme/app_theme.dart';
+
+/// The Cubanía logo in cream, over the app's black background.
 class CubaniaLogo extends StatelessWidget {
   const CubaniaLogo({super.key, this.height = 160});
 
@@ -8,12 +10,12 @@ class CubaniaLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Image.asset(
-      isDark ? 'assets/images/logo_white.png' : 'assets/images/logo.png',
+      'assets/images/logo_white.png',
       height: height,
       fit: BoxFit.contain,
+      color: CubaniaColors.text,
+      colorBlendMode: BlendMode.srcIn,
       semanticLabel: 'Cubanía',
     );
   }

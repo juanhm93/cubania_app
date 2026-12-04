@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cubania_logo.dart';
-import '../../profile/presentation/profile_screen.dart';
+import '../../../core/widgets/cubania_ui.dart';
+import '../../home/presentation/home_shell.dart';
 import '../application/auth_controller.dart';
 import '../application/auth_state.dart';
 import 'login_screen.dart';
@@ -18,7 +20,7 @@ class AuthGate extends ConsumerWidget {
     return switch (authState) {
       AuthChecking() => const _SplashScreen(),
       AuthSignedOut(:final message) => LoginScreen(initialMessage: message),
-      AuthSignedIn(:final student) => ProfileScreen(student: student),
+      AuthSignedIn(:final student) => HomeShell(student: student),
       AuthRestoreFailed(:final message) => _RestoreFailedScreen(
         message: message,
         onRetry: () =>
@@ -39,9 +41,12 @@ class _SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CubaniaLogo(height: 200),
+            CubaniaLogo(height: 180),
             SizedBox(height: 32),
-            CircularProgressIndicator(),
+            SizedBox.square(
+              dimension: 28,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
           ],
         ),
       ),
@@ -70,12 +75,18 @@ class _RestoreFailedScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.wifi_off_rounded, size: 48),
+              const Center(child: FeatureIcon(icon: Icons.wifi_off_rounded)),
               const SizedBox(height: 16),
+              Text(
+                'No pudimos entrar',
+                textAlign: TextAlign.center,
+                style: CubaniaText.display(34),
+              ),
+              const SizedBox(height: 8),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: CubaniaText.lead,
               ),
               const SizedBox(height: 24),
               FilledButton(onPressed: onRetry, child: const Text('Reintentar')),

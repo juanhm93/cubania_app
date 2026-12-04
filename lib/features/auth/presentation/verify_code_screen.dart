@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/cubania_ui.dart';
 import '../application/auth_controller.dart';
 import '../data/auth_repository.dart';
 import '../domain/student_identifier.dart';
@@ -147,33 +149,38 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final destination = widget.identifier.isEmail
         ? widget.identifier.value
         : 'el correo asociado a tu cédula';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Revisa tu correo')),
+      appBar: AppBar(),
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: FeatureIcon(icon: Icons.mark_email_unread_outlined),
+              ),
+              const SizedBox(height: 16),
+              Text('Revisa tu correo', style: CubaniaText.display(40)),
+              const SizedBox(height: 10),
               Text(
                 'Si tienes una inscripción activa, enviamos un código de '
                 '${_codeRequest.codeLength} dígitos a $destination. '
                 'Vence en ${_codeRequest.expiresInMinutes} minutos.',
-                style: theme.textTheme.bodyLarge,
+                style: CubaniaText.lead,
               ),
-              const SizedBox(height: 8),
-              Text(
+              const SizedBox(height: 6),
+              const Text(
                 '¿No te llega? Revisa la carpeta de spam.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: TextStyle(fontSize: 14, color: CubaniaColors.textDim),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
               TextField(
                 key: const Key('codeField'),
                 controller: _codeController,
@@ -184,9 +191,11 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
                 maxLength: _codeRequest.codeLength,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: theme.textTheme.headlineMedium?.copyWith(
+                style: const TextStyle(
+                  fontSize: 28,
                   letterSpacing: 12,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
                 decoration: const InputDecoration(
                   counterText: '',
@@ -201,27 +210,24 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
               ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 16),
-                Text(
-                  _errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
+                ErrorBanner(message: _errorMessage!),
               ],
               if (_infoMessage != null) ...[
                 const SizedBox(height: 16),
-                Text(_infoMessage!, textAlign: TextAlign.center),
+                Text(
+                  _infoMessage!,
+                  textAlign: TextAlign.center,
+                  style: CubaniaText.muted,
+                ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               FilledButton(
                 onPressed: _isVerifying ? null : _verify,
                 child: _isVerifying
-                    ? const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
+                    ? const ButtonSpinner()
                     : const Text('Entrar'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               TextButton(
                 onPressed: (_resendSecondsLeft > 0 || _isResending)
                     ? null
