@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/cubania_logo.dart';
+import '../../../core/widgets/cubania_ui.dart';
 import '../../auth/domain/student_profile.dart';
 import '../application/review_controller.dart';
 import '../application/review_state.dart';
@@ -51,20 +54,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
     if (await controller.shouldShowWelcome()) {
       if (!mounted) return;
-      final accepted = await showDialog<bool>(
+      final accepted = await showConfirmSheet(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Un recordatorio'),
-          content: const Text(
-            'Tu teléfono te da los pasos; tus amigos te dan el baile.',
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Entendido, a repasar'),
-            ),
-          ],
-        ),
+        icon: Icons.favorite_outline_rounded,
+        title: 'Un recordatorio',
+        message: 'Tu teléfono te da los pasos; tus amigos te dan el baile.',
+        confirmLabel: 'Entendido, a repasar',
       );
       if (accepted != true || !mounted) return;
       await controller.markWelcomeShown();
@@ -80,53 +75,61 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final session = state.session;
     final deadline = state.deadline;
     final stage = state.stage;
+    final inSession = StepMap.showsFor(stage);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tu repaso de hoy'),
-        actions: [
-          if (state.isTimed && session != null && deadline != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: TimerRing(
-                deadline: deadline,
-                totalSeconds: session.durationSeconds,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (inSession)
+              _FlowHeader(
+                title: stage is ReviewCompleted
+                    ? 'Repaso completado'
+                    : 'Tu repaso de hoy',
+                timer: state.isTimed && session != null && deadline != null
+                    ? TimerRing(
+                        deadline: deadline,
+                        totalSeconds: session.durationSeconds,
+                      )
+                    : null,
+              )
+            else
+              _TopBar(name: widget.student.firstName),
+            if (inSession) ...[
+              StepMap(stage: stage),
+              const SizedBox(height: 22),
+            ],
+            if (state.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: ErrorBanner(message: state.errorMessage!),
               ),
+            Expanded(
+              child: switch (stage) {
+                ReviewLoading() => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+                ReviewLoadFailed(:final message) => _LoadFailed(
+                  message: message,
+                  onRetry: controller.refresh,
+                ),
+                _ => RefreshIndicator(
+                  onRefresh: controller.refresh,
+                  color: CubaniaColors.gold,
+                  backgroundColor: CubaniaColors.surface,
+                  // Pulling to refresh mid-session would restart the figures.
+                  notificationPredicate: (notification) =>
+                      (stage is ReviewHome || stage is ReviewLocked) &&
+                      notification.depth == 0,
+                  child: _stageView(state, controller),
+                ),
+              },
             ),
-        ],
+          ],
+        ),
       ),
-      body: switch (stage) {
-        ReviewLoading() => const Center(child: CircularProgressIndicator()),
-        ReviewLoadFailed(:final message) => _LoadFailed(
-          message: message,
-          onRetry: controller.refresh,
-        ),
-        _ => RefreshIndicator(
-          onRefresh: controller.refresh,
-          // Pulling to refresh mid-session would restart the figures.
-          notificationPredicate: (notification) =>
-              (stage is ReviewHome || stage is ReviewLocked) &&
-              notification.depth == 0,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (StepMap.showsFor(stage)) ...[
-                  StepMap(stage: stage),
-                  const SizedBox(height: 24),
-                ],
-                if (state.errorMessage != null) ...[
-                  _ErrorBanner(message: state.errorMessage!),
-                  const SizedBox(height: 16),
-                ],
-                _stageView(state, controller),
-              ],
-            ),
-          ),
-        ),
-      },
     );
   }
 
@@ -162,6 +165,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           figure: figure,
           index: index,
           total: state.selectedFigures.length,
+          upcoming: [
+            for (final next in state.selectedFigures.skip(index + 1)) next.name,
+          ],
           busy: state.busy,
           onPrevious: controller.previousFigure,
           onNext: controller.nextFigure,
@@ -203,25 +209,56 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
+/// Outside a session: the logo and the student's avatar.
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.name});
 
-  final String message;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.errorContainer,
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const CubaniaLogo(height: 40),
+          StudentAvatar(name: name),
+        ],
       ),
+    );
+  }
+}
+
+/// During a session: the title in the middle and the clock on the right.
+class _FlowHeader extends StatelessWidget {
+  const _FlowHeader({required this.title, required this.timer});
+
+  final String title;
+  final Widget? timer;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 58,
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Text(
-          message,
-          style: TextStyle(color: colorScheme.onErrorContainer),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            const SizedBox(width: 44),
+            Expanded(
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: CubaniaColors.textMuted,
+                ),
+              ),
+            ),
+            SizedBox(width: 44, child: timer),
+          ],
         ),
       ),
     );
@@ -242,13 +279,9 @@ class _LoadFailed extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.cloud_off_rounded, size: 48),
+          const Center(child: FeatureIcon(icon: Icons.cloud_off_rounded)),
           const SizedBox(height: 16),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text(message, textAlign: TextAlign.center, style: CubaniaText.lead),
           const SizedBox(height: 24),
           FilledButton(onPressed: onRetry, child: const Text('Reintentar')),
         ],

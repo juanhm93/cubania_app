@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/cubania_ui.dart';
 import '../../domain/review_song.dart';
+import '../widgets/stage_layout.dart';
 import '../widgets/song_player.dart';
 
 /// Songs of the student's level to practice at home, played inside the app.
@@ -42,28 +45,29 @@ class SongsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Canciones para practicar',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+    return StageLayout(
+      dock: ActionDock(
+        children: [
+          FilledButton(
+            onPressed: busy ? null : onFinish,
+            child: Text(busy ? 'Guardando…' : 'Terminar repaso'),
           ),
+        ],
+      ),
+      children: [
+        Text('Canciones para practicar', style: CubaniaText.display(36)),
+        const SizedBox(height: 6),
+        const Text(
+          'Recomendadas para tu nivel. Descárgalas y sigue el ritmo en casa.',
+          style: CubaniaText.muted,
         ),
         const SizedBox(height: 8),
-        Text(
-          'Escucha las canciones de tu nivel y sigue el ritmo en casa.',
-          style: theme.textTheme.bodyLarge,
-        ),
-        const SizedBox(height: 16),
         if (songs.isEmpty)
-          Text(
-            'Aún no hay canciones configuradas para tu nivel.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text(
+              'Aún no hay canciones configuradas para tu nivel.',
+              style: TextStyle(color: CubaniaColors.textDim),
             ),
           )
         else
@@ -72,11 +76,6 @@ class SongsView extends StatelessWidget {
             loadUrl: onLoadStreamUrl,
             onDownload: (song) => _download(context, song),
           ),
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: busy ? null : onFinish,
-          child: Text(busy ? 'Guardando…' : 'Terminar repaso'),
-        ),
       ],
     );
   }

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/cubania_ui.dart';
 import '../../application/review_state.dart';
 import '../../domain/review_session.dart';
+import '../widgets/stage_layout.dart';
 
 /// Pick the figures to review today, from the student's level and earlier
 /// ones. How many comes from the session (each course can change it).
@@ -31,80 +34,116 @@ class _FigureSelectionViewState extends State<FigureSelectionView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final stage = widget.stage;
     final required = stage.requiredCount;
     final groups = stage.groups;
     final showsTabs = stage.showsTabs;
     final tab = _tab.clamp(0, groups.isEmpty ? 0 : groups.length - 1);
     final visible = showsTabs ? groups[tab].figures : stage.options;
+    final chosen = stage.selectedIds.length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StageLayout(
+      padding: const EdgeInsets.only(bottom: 24),
+      dock: ActionDock(
+        solid: true,
+        children: [
+          if (required > 0) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$chosen/$required elegidas',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: CubaniaColors.text,
+                    ),
+                  ),
+                ),
+                for (var index = 0; index < required; index++) ...[
+                  if (index > 0) const SizedBox(width: 4),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 22,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: index < chosen
+                          ? CubaniaColors.gold
+                          : CubaniaColors.surfaceHigh,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          FilledButton(
+            onPressed: widget.busy || !stage.canContinue
+                ? null
+                : widget.onContinue,
+            child: Text(
+              widget.busy
+                  ? 'Cargando…'
+                  : stage.options.isEmpty
+                  ? 'Seguir a la música'
+                  : 'Repasar estas figuras',
+            ),
+          ),
+        ],
+      ),
       children: [
-        Text(
-          stage.options.isEmpty
-              ? 'Sin figuras por ahora'
-              : required == 1
-              ? 'Elige 1 figura'
-              : 'Elige $required figuras',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                stage.options.isEmpty
+                    ? 'Sin figuras por ahora'
+                    : required == 1
+                    ? 'Elige 1 figura'
+                    : 'Elige $required figuras',
+                style: CubaniaText.display(36),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                stage.options.isEmpty
+                    ? 'Todavía no hay figuras cargadas para tu nivel. Puedes '
+                          'seguir con la música.'
+                    : showsTabs
+                    ? 'Mezcla niveles si quieres: lo que cuenta es el total.'
+                    : 'Figuras de tu nivel y de niveles anteriores. Elige las '
+                          'que quieras repasar hoy.',
+                style: CubaniaText.muted,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          stage.options.isEmpty
-              ? 'Todavía no hay figuras cargadas para tu nivel. Puedes seguir '
-                    'con la música.'
-              : showsTabs
-              ? 'Cada pestaña es un nivel. Enfócate en uno o combina figuras '
-                    'de varios: el total es lo que cuenta.'
-              : 'Estas son figuras de tu nivel y de niveles anteriores. Elige '
-                    'las que quieras repasar hoy.',
-          style: theme.textTheme.bodyLarge,
-        ),
-        const SizedBox(height: 16),
-        if (showsTabs) ...[
+        if (showsTabs)
           _LevelTabs(
             groups: groups,
             selected: tab,
             currentLevelId: stage.currentLevelId,
             selectedIds: stage.selectedIds,
             onSelected: (index) => setState(() => _tab = index),
-          ),
+          )
+        else
           const SizedBox(height: 16),
-        ],
-        for (final figure in visible) ...[
-          _FigureCard(
-            figure: figure,
-            selected: stage.selectedIds.contains(figure.id),
-            // The tabs already say the level.
-            fromEarlierLevel:
-                !showsTabs && figure.levelId != stage.currentLevelId,
-            onTap: widget.busy ? null : () => widget.onToggle(figure.id),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (required > 0)
-          Text(
-            '${stage.selectedIds.length}/$required elegidas',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: widget.busy || !stage.canContinue
-              ? null
-              : widget.onContinue,
-          child: Text(
-            widget.busy
-                ? 'Cargando…'
-                : stage.options.isEmpty
-                ? 'Seguir a la música'
-                : 'Repasar estas figuras',
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: _FigureGrid(
+            children: [
+              for (final figure in visible)
+                _FigureCard(
+                  figure: figure,
+                  selected: stage.selectedIds.contains(figure.id),
+                  // The tabs already say the level.
+                  fromEarlierLevel:
+                      !showsTabs && figure.levelId != stage.currentLevelId,
+                  onTap: widget.busy ? null : () => widget.onToggle(figure.id),
+                ),
+            ],
           ),
         ),
       ],
@@ -112,8 +151,41 @@ class _FigureSelectionViewState extends State<FigureSelectionView> {
   }
 }
 
-/// One chip per level: "Tu nivel" marks the student's, and each shows how
-/// many of its figures are chosen.
+/// Two cards per row; both cards of a row take the height of the taller one.
+class _FigureGrid extends StatelessWidget {
+  const _FigureGrid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < children.length; index += 2) ...[
+          if (index > 0) const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: children[index]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: index + 1 < children.length
+                      ? children[index + 1]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One pill per level, scrolling sideways: "Tu nivel" marks the student's,
+/// and a count shows how many of its figures are chosen.
 class _LevelTabs extends StatelessWidget {
   const _LevelTabs({
     required this.groups,
@@ -131,28 +203,103 @@ class _LevelTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (var index = 0; index < groups.length; index++)
-          ChoiceChip(
-            selected: index == selected,
-            onSelected: (_) => onSelected(index),
-            label: Text(_labelFor(groups[index])),
-          ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Row(
+        children: [
+          for (var index = 0; index < groups.length; index++) ...[
+            if (index > 0) const SizedBox(width: 8),
+            _tab(groups[index], index == selected, () => onSelected(index)),
+          ],
+        ],
+      ),
     );
   }
 
-  String _labelFor(FigureGroup group) {
-    final name = group.levelName ?? 'Nivel';
-    final mine = group.levelId == currentLevelId ? ' · Tu nivel' : '';
+  Widget _tab(FigureGroup group, bool isOn, VoidCallback onTap) {
     final chosen = group.figures
         .where((figure) => selectedIds.contains(figure.id))
         .length;
 
-    return chosen == 0 ? '$name$mine' : '$name$mine ($chosen)';
+    return Semantics(
+      button: true,
+      selected: isOn,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          decoration: BoxDecoration(
+            color: isOn ? CubaniaColors.goldSoft : CubaniaColors.surface,
+            borderRadius: const BorderRadius.all(Radius.circular(999)),
+            border: Border.all(
+              color: isOn
+                  ? CubaniaColors.gold.withValues(alpha: 0.7)
+                  : CubaniaColors.line,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                group.levelName ?? 'Nivel',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: isOn ? CubaniaColors.gold : CubaniaColors.textMuted,
+                ),
+              ),
+              if (group.levelId == currentLevelId) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: CubaniaColors.gold,
+                    borderRadius: BorderRadius.all(Radius.circular(6)),
+                  ),
+                  child: const Text(
+                    'TU NIVEL',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                      color: CubaniaColors.onGold,
+                    ),
+                  ),
+                ),
+              ],
+              if (chosen > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isOn
+                        ? CubaniaColors.gold
+                        : CubaniaColors.surfaceHigh,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$chosen',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isOn ? CubaniaColors.onGold : CubaniaColors.text,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -171,69 +318,73 @@ class _FigureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final levelName = figure.levelName;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: selected
-          ? colorScheme.primaryContainer
-          : colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        side: BorderSide(
-          color: selected ? colorScheme.primary : colorScheme.outlineVariant,
-          width: selected ? 2 : 1,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? CubaniaColors.goldTint : CubaniaColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(
+            color: selected ? CubaniaColors.gold : CubaniaColors.line,
+            width: selected ? 1.5 : 1,
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Semantics(
-        selected: selected,
-        button: true,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 84),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 36, 14),
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (fromEarlierLevel && levelName != null) ...[
                         Text(
                           'De $levelName',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colorScheme.primary,
+                          style: const TextStyle(
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
+                            color: CubaniaColors.gold,
                           ),
                         ),
                         const SizedBox(height: 4),
                       ],
                       Text(
                         figure.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: CubaniaText.display(21).copyWith(height: 1),
                       ),
-                      if (figure.description != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          figure.description!,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Icon(
-                  selected ? Icons.check_circle : Icons.circle_outlined,
-                  color: selected
-                      ? colorScheme.primary
-                      : colorScheme.outlineVariant,
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: selected ? 1 : 0,
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: CubaniaColors.gold,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.check_rounded,
+                        size: 15,
+                        color: CubaniaColors.onGold,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

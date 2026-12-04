@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/cubania_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/student_profile.dart';
 
@@ -31,24 +32,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _confirmSignOut() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmSheet(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Cerrar sesión?'),
-        content: const Text(
-          'Para volver a entrar te enviaremos un código a tu correo.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Salir'),
-          ),
-        ],
-      ),
+      icon: Icons.logout_rounded,
+      title: '¿Cerrar sesión?',
+      message: 'Para volver a entrar te enviaremos un código a tu correo.',
+      confirmLabel: 'Salir',
+      cancelLabel: 'Cancelar',
     );
 
     if (confirmed != true || !mounted) return;
@@ -59,7 +49,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final student = widget.student;
     final level = student.currentLevel;
 
@@ -70,57 +59,72 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           IconButton(
             tooltip: 'Cerrar sesión',
             onPressed: _isSigningOut ? null : _confirmSignOut,
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout_rounded),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: RefreshIndicator(
+        color: CubaniaColors.gold,
         onRefresh: _refresh,
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Text(
-              '¡Hola, ${student.firstName}! 💃',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                StudentAvatar(name: student.firstName, size: 56),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    '¡Hola, ${student.firstName}!',
+                    style: CubaniaText.display(34),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             _LevelCard(level: level),
             const SizedBox(height: 24),
-            Text('Tus datos', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            Text(
+              'TUS DATOS',
+              style: CubaniaText.eyebrow.copyWith(color: CubaniaColors.textDim),
+            ),
+            const SizedBox(height: 10),
             Card(
-              child: Column(
-                children: [
-                  _InfoTile(
-                    icon: Icons.person_outline,
-                    label: 'Nombre',
-                    value: student.name,
-                  ),
-                  _InfoTile(
-                    icon: Icons.alternate_email,
-                    label: 'Correo',
-                    value: student.email,
-                  ),
-                  _InfoTile(
-                    icon: Icons.badge_outlined,
-                    label: 'Cédula',
-                    value: student.dni,
-                  ),
-                  _InfoTile(
-                    icon: Icons.phone_outlined,
-                    label: 'Teléfono',
-                    value: student.phone,
-                  ),
-                  _InfoTile(
-                    icon: Icons.cake_outlined,
-                    label: 'Cumpleaños',
-                    value: student.birthday == null
-                        ? null
-                        : _formatDate(student.birthday!),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    _InfoTile(
+                      icon: Icons.person_outline_rounded,
+                      label: 'Nombre',
+                      value: student.name,
+                    ),
+                    _InfoTile(
+                      icon: Icons.alternate_email_rounded,
+                      label: 'Correo',
+                      value: student.email,
+                    ),
+                    _InfoTile(
+                      icon: Icons.badge_outlined,
+                      label: 'Cédula',
+                      value: student.dni,
+                    ),
+                    _InfoTile(
+                      icon: Icons.phone_outlined,
+                      label: 'Teléfono',
+                      value: student.phone,
+                    ),
+                    _InfoTile(
+                      icon: Icons.cake_outlined,
+                      label: 'Cumpleaños',
+                      value: student.birthday == null
+                          ? null
+                          : _formatDate(student.birthday!),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -143,40 +147,25 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    const onCard = Colors.white;
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(20)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [CubaniaColors.morado, CubaniaColors.moradoDeep],
-        ),
-      ),
+    return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: level == null
-            ? Text(
+            ? const Text(
                 'No tienes un curso activo en este momento.',
-                style: theme.textTheme.titleMedium?.copyWith(color: onCard),
+                style: CubaniaText.lead,
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     level!.danceType?.name ?? 'Tu nivel',
-                    style: theme.textTheme.labelLarge?.copyWith(color: onCard),
+                    style: CubaniaText.eyebrow,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    level!.name,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: onCard,
-                    ),
-                  ),
+                  const SizedBox(height: 6),
+                  Text(level!.name, style: CubaniaText.display(40)),
+                  const SizedBox(height: 10),
+                  const LevelChip(label: 'Nivel actual'),
                 ],
               ),
       ),
@@ -197,11 +186,32 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      subtitle: Text(
-        (value == null || value!.isEmpty) ? 'No registrado' : value!,
+    final missing = value == null || value!.isEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          IconTile(icon: icon),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: CubaniaText.rowSubtitle),
+                const SizedBox(height: 2),
+                Text(
+                  missing ? 'No registrado' : value!,
+                  style: missing
+                      ? CubaniaText.rowTitle.copyWith(
+                          color: CubaniaColors.textDim,
+                        )
+                      : CubaniaText.rowTitle,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -11,8 +11,8 @@ class CubaniaApp extends StatelessWidget {
     return MaterialApp(
       title: 'Cubanía',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      theme: AppTheme.theme,
+      themeMode: ThemeMode.dark,
       home: const AuthGate(),
     );
   }

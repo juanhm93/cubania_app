@@ -3,7 +3,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../domain/review_today.dart';
+import '../widgets/stage_layout.dart';
 import '../widgets/streak_card.dart';
 
 /// Today's review was already used: the streak plus a countdown to the next
@@ -66,36 +68,43 @@ class _ReviewLockedViewState extends State<ReviewLockedView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StageLayout(
       children: [
-        Text(
-          'Ya repasaste hoy',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+        Text('Ya repasaste hoy', style: CubaniaText.display(46)),
+        const SizedBox(height: 18),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+            child: Column(
+              children: [
+                const Text(
+                  'Tu próximo repaso se abre en',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: CubaniaColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _formatCountdown(_secondsLeft),
+                  style: CubaniaText.display(56, color: CubaniaColors.gold)
+                      .copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Vuelve mañana para no perder la racha.',
+                  textAlign: TextAlign.center,
+                  style: CubaniaText.muted,
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text('Tu próximo repaso se abre en', style: theme.textTheme.bodyLarge),
-        const SizedBox(height: 8),
-        Text(
-          _formatCountdown(_secondsLeft),
-          style: theme.textTheme.displaySmall?.copyWith(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.w800,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Vuelve mañana para no perder la racha.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
         StreakCard(streak: widget.streak),
       ],
     );

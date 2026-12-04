@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
+
 /// `m:ss`, for the session clock.
 String formatTimer(int seconds) {
   final safeSeconds = max(0, seconds);
@@ -50,7 +52,6 @@ class _TimerRingState extends State<TimerRing> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final remaining = max(
       0,
       (widget.deadline.difference(DateTime.now()).inMilliseconds / 1000)
@@ -59,29 +60,32 @@ class _TimerRingState extends State<TimerRing> {
     final progress = widget.totalSeconds > 0
         ? (remaining / widget.totalSeconds).clamp(0.0, 1.0)
         : 0.0;
-    final color = remaining <= 60 ? colorScheme.error : colorScheme.primary;
+    final color = remaining <= 60 ? CubaniaColors.error : CubaniaColors.gold;
 
     return Semantics(
       label: 'Tiempo restante',
       value: formatTimer(remaining),
       child: SizedBox.square(
-        dimension: 48,
+        dimension: 44,
         child: Stack(
           alignment: Alignment.center,
           children: [
             SizedBox.expand(
               child: CircularProgressIndicator(
                 value: progress,
-                strokeWidth: 4,
+                strokeWidth: 3,
+                strokeCap: StrokeCap.round,
                 color: color,
-                backgroundColor: colorScheme.surfaceContainerHighest,
+                backgroundColor: CubaniaColors.line,
               ),
             ),
             Text(
               formatTimer(remaining),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: color,
+              style: TextStyle(
+                fontSize: 11.5,
                 fontWeight: FontWeight.w700,
+                color: remaining <= 60 ? color : CubaniaColors.text,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],

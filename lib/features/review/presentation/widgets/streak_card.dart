@@ -3,9 +3,90 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/review_today.dart';
 
-/// The flame with the current streak and the last seven days as dots.
+/// The flame with the current streak, and the last seven days below it.
 class StreakCard extends StatelessWidget {
-  const StreakCard({super.key, required this.streak, this.celebrate = false});
+  const StreakCard({super.key, required this.streak});
+
+  final ReviewStreak? streak;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = streak?.currentStreak ?? 0;
+    final recentDays = streak?.recentDays ?? const <StreakDay>[];
+    final active = count > 0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: active
+                        ? CubaniaColors.goldSoft
+                        : CubaniaColors.surfaceHigh,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.local_fire_department_outlined,
+                    size: 24,
+                    color: active ? CubaniaColors.gold : CubaniaColors.textDim,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text('$count', style: CubaniaText.display(30)),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              count == 1 ? 'día seguido' : 'días seguidos',
+                              style: CubaniaText.display(30),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        active
+                            ? 'Una sesión al día la mantiene viva'
+                            : 'Empieza hoy tu racha',
+                        style: CubaniaText.rowSubtitle,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (recentDays.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Divider(),
+              const SizedBox(height: 14),
+              WeekStrip(days: recentDays),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The last days as circles: filled gold with a check when the review was
+/// done, a dashed gold ring for today.
+class WeekStrip extends StatelessWidget {
+  const WeekStrip({super.key, required this.days});
 
   /// Monday first, as `DateTime.weekday` counts.
   static const List<String> _weekdayLetters = [
@@ -18,125 +99,101 @@ class StreakCard extends StatelessWidget {
     'D',
   ];
 
-  final ReviewStreak? streak;
+  final List<StreakDay> days;
 
-  /// Plays the "+1" when the streak just grew.
-  final bool celebrate;
+  static bool _isToday(DateTime date) {
+    final now = DateTime.now();
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final count = streak?.currentStreak ?? 0;
-    final recentDays = streak?.recentDays ?? const <StreakDay>[];
-    const onCard = Colors.white;
-
-    final countText = Text(
-      '$count',
-      style: theme.textTheme.displayMedium?.copyWith(
-        color: onCard,
-        fontWeight: FontWeight.w800,
-      ),
-    );
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(20)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [CubaniaColors.morado, CubaniaColors.moradoDeep],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+    return Row(
+      children: [
+        for (final day in days)
+          Expanded(
+            child: Column(
               children: [
-                Icon(
-                  Icons.local_fire_department,
-                  size: 48,
-                  color: count > 0 ? CubaniaColors.fuego : CubaniaColors.lila,
-                ),
-                const SizedBox(width: 8),
-                if (celebrate)
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.4, end: 1),
-                    duration: const Duration(milliseconds: 700),
-                    curve: Curves.elasticOut,
-                    builder: (context, scale, child) =>
-                        Transform.scale(scale: scale, child: child),
-                    child: countText,
-                  )
-                else
-                  countText,
-                if (celebrate) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    '+1',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: CubaniaColors.fuego,
-                      fontWeight: FontWeight.w800,
-                    ),
+                _DayCircle(completed: day.completed, today: _isToday(day.date)),
+                const SizedBox(height: 6),
+                Text(
+                  _weekdayLetters[day.date.weekday - 1],
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _isToday(day.date)
+                        ? CubaniaColors.gold
+                        : CubaniaColors.textDim,
                   ),
-                ],
+                ),
               ],
             ),
-            Text(
-              count == 0
-                  ? 'Empieza hoy tu racha'
-                  : count == 1
-                  ? 'día seguido'
-                  : 'días seguidos',
-              style: theme.textTheme.titleMedium?.copyWith(color: onCard),
-            ),
-            if (recentDays.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(
-                'Esta semana',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: CubaniaColors.lila,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final day in recentDays)
-                    Column(
-                      children: [
-                        Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: day.completed
-                                ? CubaniaColors.fuego
-                                : Colors.transparent,
-                            border: Border.all(
-                              color: day.completed
-                                  ? CubaniaColors.fuego
-                                  : CubaniaColors.lila,
-                              width: 2,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _weekdayLetters[day.date.weekday - 1],
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: onCard,
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
+}
+
+class _DayCircle extends StatelessWidget {
+  const _DayCircle({required this.completed, required this.today});
+
+  final bool completed;
+  final bool today;
+
+  @override
+  Widget build(BuildContext context) {
+    if (completed) {
+      return Container(
+        width: 22,
+        height: 22,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: CubaniaColors.gold,
+        ),
+        alignment: Alignment.center,
+        child: const Icon(
+          Icons.check_rounded,
+          size: 14,
+          color: CubaniaColors.onGold,
+        ),
+      );
+    }
+
+    return CustomPaint(
+      size: const Size.square(22),
+      painter: _RingPainter(dashed: today),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.dashed});
+
+  final bool dashed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = dashed ? CubaniaColors.gold : const Color(0xFF3A3541);
+    final rect = Offset.zero & size;
+    final circle = rect.deflate(0.75);
+
+    if (!dashed) {
+      canvas.drawOval(circle, paint);
+      return;
+    }
+
+    const dashes = 12;
+    const sweep = 2 * 3.141592653589793 / dashes;
+    for (var i = 0; i < dashes; i++) {
+      canvas.drawArc(circle, i * sweep, sweep * 0.55, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter oldDelegate) => oldDelegate.dashed != dashed;
 }

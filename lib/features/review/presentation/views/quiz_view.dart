@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/cubania_ui.dart';
 import '../../application/review_state.dart';
 import '../../domain/review_quiz.dart';
+import '../widgets/stage_layout.dart';
 
 /// One quiz question. After answering, the correct option turns green and a
-/// wrong pick turns red.
+/// wrong pick turns red; the feedback and the button stay at the bottom.
 class QuizView extends StatelessWidget {
   const QuizView({
     super.key,
@@ -22,82 +24,79 @@ class QuizView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final question = stage.question;
     final result = stage.result;
-    final mutedStyle = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final options = question.options;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StageLayout(
+      dock: result == null
+          ? null
+          : ActionDock(
+              solid: true,
+              children: [
+                _Feedback(isCorrect: result.isCorrect),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: busy ? null : onContinue,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        busy
+                            ? 'Cargando…'
+                            : stage.isLastQuestion
+                            ? 'Ir a las figuras'
+                            : 'Siguiente pregunta',
+                      ),
+                      if (!busy) ...[
+                        const SizedBox(width: 10),
+                        const Icon(Icons.arrow_forward_rounded, size: 20),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              question.type == QuizQuestionType.funFact
-                  ? 'Dato curioso'
-                  : 'Figura',
-              style: mutedStyle,
+              (question.type == QuizQuestionType.funFact
+                      ? 'Dato curioso'
+                      : 'Figura')
+                  .toUpperCase(),
+              style: CubaniaText.eyebrow,
             ),
             Text(
               'Pregunta ${stage.questionNumber} de ${stage.quizMax}',
-              style: mutedStyle,
+              style: CubaniaText.muted,
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(4)),
-          child: LinearProgressIndicator(
-            value: stage.quizMax > 0 ? stage.answeredCount / stage.quizMax : 0,
-            minHeight: 6,
-          ),
-        ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 10),
+        _SegmentBar(total: stage.quizMax, filled: stage.questionNumber),
+        const SizedBox(height: 20),
         Text(
           question.prompt,
-          style: theme.textTheme.headlineSmall?.copyWith(
+          style: const TextStyle(
+            fontSize: 24,
             fontWeight: FontWeight.w700,
+            height: 1.25,
+            letterSpacing: -0.24,
           ),
         ),
-        const SizedBox(height: 16),
-        for (final option in question.options) ...[
+        const SizedBox(height: 18),
+        for (var index = 0; index < options.length; index++) ...[
           _OptionButton(
-            option: option,
-            look: _lookFor(option),
+            letter: String.fromCharCode(65 + index),
+            option: options[index],
+            look: _lookFor(options[index]),
             onPressed: busy || result != null
                 ? null
-                : () => onAnswer(option.id),
+                : () => onAnswer(options[index].id),
           ),
-          const SizedBox(height: 12),
-        ],
-        if (result != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            result.isCorrect
-                ? '¡Correcto!'
-                : 'Casi. La respuesta correcta está en verde.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: result.isCorrect
-                  ? CubaniaColors.verde
-                  : theme.colorScheme.error,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: busy ? null : onContinue,
-            child: Text(
-              busy
-                  ? 'Cargando…'
-                  : stage.isLastQuestion
-                  ? 'Ir a las figuras'
-                  : 'Siguiente pregunta',
-            ),
-          ),
+          const SizedBox(height: 10),
         ],
       ],
     );
@@ -116,69 +115,214 @@ class QuizView extends StatelessWidget {
   }
 }
 
+/// One segment per question; the ones up to the current are gold.
+class _SegmentBar extends StatelessWidget {
+  const _SegmentBar({required this.total, required this.filled});
+
+  final int total;
+  final int filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var index = 0; index < total; index++) ...[
+          if (index > 0) const SizedBox(width: 5),
+          Expanded(
+            child: Container(
+              height: 4,
+              decoration: BoxDecoration(
+                color: index < filled
+                    ? CubaniaColors.gold
+                    : CubaniaColors.surfaceHigh,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Feedback extends StatelessWidget {
+  const _Feedback({required this.isCorrect});
+
+  final bool isCorrect;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isCorrect ? CubaniaColors.ok : CubaniaColors.error;
+
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isCorrect ? CubaniaColors.okSoft : CubaniaColors.errorSoft,
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            isCorrect ? Icons.check_rounded : Icons.close_rounded,
+            size: 22,
+            color: color,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isCorrect ? '¡Correcto!' : 'Casi',
+                style: CubaniaText.display(25, color: color),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                isCorrect
+                    ? 'Sigue así, vas muy bien.'
+                    : 'La respuesta correcta está en verde.',
+                style: CubaniaText.rowSubtitle,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 enum _OptionLook { idle, pending, correct, incorrect, dimmed }
 
 class _OptionButton extends StatelessWidget {
   const _OptionButton({
+    required this.letter,
     required this.option,
     required this.look,
     required this.onPressed,
   });
 
+  final String letter;
   final QuizOption option;
   final _OptionLook look;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    final (background, foreground, border) = switch (look) {
+    final (
+      background,
+      border,
+      textColor,
+      badgeColor,
+      badgeText,
+    ) = switch (look) {
       _OptionLook.idle => (
-        Colors.transparent,
-        colorScheme.onSurface,
-        colorScheme.outlineVariant,
+        CubaniaColors.surface,
+        CubaniaColors.line,
+        CubaniaColors.text,
+        CubaniaColors.surfaceHigh,
+        CubaniaColors.textMuted,
       ),
       _OptionLook.pending => (
-        colorScheme.primaryContainer,
-        colorScheme.onPrimaryContainer,
-        colorScheme.primary,
+        CubaniaColors.goldTint,
+        CubaniaColors.gold,
+        CubaniaColors.text,
+        CubaniaColors.gold,
+        CubaniaColors.onGold,
       ),
       _OptionLook.correct => (
-        CubaniaColors.verde,
-        Colors.white,
-        CubaniaColors.verde,
+        CubaniaColors.okSoft,
+        CubaniaColors.ok,
+        CubaniaColors.text,
+        CubaniaColors.ok,
+        CubaniaColors.onOk,
       ),
       _OptionLook.incorrect => (
-        colorScheme.error,
-        colorScheme.onError,
-        colorScheme.error,
+        CubaniaColors.errorSoft,
+        CubaniaColors.error,
+        CubaniaColors.text,
+        CubaniaColors.error,
+        CubaniaColors.ink,
       ),
       _OptionLook.dimmed => (
-        Colors.transparent,
-        colorScheme.onSurface.withValues(alpha: 0.4),
-        colorScheme.outlineVariant.withValues(alpha: 0.4),
+        CubaniaColors.surface,
+        CubaniaColors.line,
+        CubaniaColors.textMuted,
+        CubaniaColors.surfaceHigh,
+        CubaniaColors.textDim,
       ),
     };
+    final emphasized =
+        look == _OptionLook.correct ||
+        look == _OptionLook.incorrect ||
+        look == _OptionLook.pending;
 
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(56),
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(
+          borderRadius: CubaniaRadius.control,
+          side: BorderSide(color: border, width: emphasized ? 1.5 : 1),
         ),
-        // Answered options are disabled but keep their colors.
-        backgroundColor: background,
-        disabledBackgroundColor: background,
-        foregroundColor: foreground,
-        disabledForegroundColor: foreground,
-        side: BorderSide(color: border, width: 2),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      borderRadius: const BorderRadius.all(Radius.circular(9)),
+                    ),
+                    alignment: Alignment.center,
+                    child: switch (look) {
+                      _OptionLook.correct => Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: badgeText,
+                      ),
+                      _OptionLook.incorrect => Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: badgeText,
+                      ),
+                      _ => Text(
+                        letter,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: badgeText,
+                        ),
+                      ),
+                    },
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      option.description,
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w500,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      child: Text(option.description),
     );
   }
 }

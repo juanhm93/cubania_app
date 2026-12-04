@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/cubania_ui.dart';
+import '../widgets/stage_layout.dart';
+
 /// The time is a window, not a hard stop: if the student already chose their
 /// figures they can still listen to the songs and finish to count the day.
 class ExpiredView extends StatelessWidget {
@@ -20,25 +24,37 @@ class ExpiredView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StageLayout(
+      dock: ActionDock(
+        children: [
+          if (hasSelectedFigures)
+            FilledButton(
+              onPressed: busy ? null : onShowSongs,
+              child: Text(busy ? 'Cargando…' : 'Ver canciones'),
+            )
+          else
+            FilledButton(
+              onPressed: busy ? null : onDone,
+              child: const Text('Listo'),
+            ),
+        ],
+      ),
       children: [
-        Icon(
-          Icons.timer_off_outlined,
-          size: 48,
-          color: theme.colorScheme.error,
+        const SizedBox(height: 12),
+        const Center(
+          child: FeatureIcon(
+            icon: Icons.timer_off_outlined,
+            color: CubaniaColors.error,
+            background: CubaniaColors.errorSoft,
+          ),
         ),
         const SizedBox(height: 16),
         Text(
           '¡Se acabó el tiempo!',
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: CubaniaText.display(40),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Text(
           hasSelectedFigures
               ? 'Aún puedes ver tus canciones y terminar el repaso para sumar '
@@ -46,19 +62,8 @@ class ExpiredView extends StatelessWidget {
               : 'El tiempo terminó antes de elegir tus figuras. Vuelve mañana '
                     'para un nuevo repaso.',
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge,
+          style: CubaniaText.lead,
         ),
-        const SizedBox(height: 24),
-        if (hasSelectedFigures)
-          FilledButton(
-            onPressed: busy ? null : onShowSongs,
-            child: Text(busy ? 'Cargando…' : 'Ver canciones'),
-          )
-        else
-          FilledButton(
-            onPressed: busy ? null : onDone,
-            child: const Text('Listo'),
-          ),
       ],
     );
   }

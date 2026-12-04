@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../domain/review_song.dart';
 
 /// The list of songs with a player inside the app: one song plays at a time.
@@ -180,59 +181,166 @@ class _SongCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final duration = song.audio.duration;
     final artist = song.artist;
     final player = this.player;
+    final active = player != null || loading;
+    final subtitle = [
+      ?artist,
+      if (!song.audio.available) 'Audio no disponible',
+    ].join(' · ');
 
-    return Card(
-      color: theme.colorScheme.surfaceContainerLow,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          ListTile(
-            enabled: onToggle != null,
-            leading: SizedBox.square(
-              dimension: 40,
-              child: loading
-                  ? const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : Icon(
-                      playing
-                          ? Icons.pause_circle_filled
-                          : Icons.play_circle_fill,
-                      size: 40,
-                      color: onToggle == null
-                          ? theme.disabledColor
-                          : theme.colorScheme.primary,
-                      semanticLabel: playing ? 'Pausar' : 'Reproducir',
-                    ),
-            ),
-            title: Text(song.title),
-            subtitle: Text(
-              [
-                ?artist,
-                if (!song.audio.available) 'Audio no disponible',
-              ].join(' · '),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: active ? const Color(0xFF1C1812) : CubaniaColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(18)),
+          side: BorderSide(
+            color: active
+                ? CubaniaColors.gold.withValues(alpha: 0.55)
+                : CubaniaColors.line,
+            width: active ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: loading ? null : onToggle,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
               children: [
-                if (duration != null) Text(formatDuration(duration)),
-                if (onDownload != null)
-                  IconButton(
-                    onPressed: onDownload,
-                    icon: const Icon(Icons.download_rounded),
-                    tooltip: 'Descargar',
-                  ),
+                Row(
+                  children: [
+                    _PlayButton(
+                      loading: loading,
+                      playing: playing,
+                      enabled: onToggle != null,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            song.title,
+                            style: CubaniaText.rowTitle.copyWith(
+                              color: onToggle == null
+                                  ? CubaniaColors.textMuted
+                                  : CubaniaColors.text,
+                            ),
+                          ),
+                          if (subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: CubaniaText.rowSubtitle,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (duration != null && player == null) ...[
+                      const SizedBox(width: 10),
+                      Text(
+                        formatDuration(duration),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: CubaniaColors.textDim,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                    if (onDownload != null) ...[
+                      const SizedBox(width: 10),
+                      _DownloadButton(onPressed: onDownload!),
+                    ],
+                  ],
+                ),
+                if (player != null)
+                  _Progress(player: player, fallback: duration),
               ],
             ),
-            onTap: loading ? null : onToggle,
           ),
-          if (player != null) _Progress(player: player, fallback: duration),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({
+    required this.loading,
+    required this.playing,
+    required this.enabled,
+  });
+
+  final bool loading;
+  final bool playing;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = playing || loading;
+
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: on ? CubaniaColors.gold : CubaniaColors.surfaceHigh,
+      ),
+      alignment: Alignment.center,
+      child: loading
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: CubaniaColors.onGold,
+              ),
+            )
+          : Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: 24,
+              color: !enabled
+                  ? CubaniaColors.textDim
+                  : on
+                  ? CubaniaColors.onGold
+                  : CubaniaColors.gold,
+              semanticLabel: playing ? 'Pausar' : 'Reproducir',
+            ),
+    );
+  }
+}
+
+class _DownloadButton extends StatelessWidget {
+  const _DownloadButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Descargar',
+      child: InkResponse(
+        onTap: onPressed,
+        radius: 22,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: CubaniaColors.line),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.download_rounded,
+            size: 18,
+            color: CubaniaColors.textMuted,
+          ),
+        ),
       ),
     );
   }
@@ -246,6 +354,13 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const timeStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: CubaniaColors.textMuted,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+
     return StreamBuilder<Duration>(
       stream: player.positionStream,
       builder: (context, snapshot) {
@@ -255,9 +370,10 @@ class _Progress extends StatelessWidget {
         final value = position.inMilliseconds.clamp(0, max).toDouble();
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
+          padding: const EdgeInsets.only(top: 6),
           child: Row(
             children: [
+              Text(formatDuration(position), style: timeStyle),
               Expanded(
                 child: Slider(
                   value: value,
@@ -267,10 +383,7 @@ class _Progress extends StatelessWidget {
                       : null,
                 ),
               ),
-              Text(
-                formatDuration(position),
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
+              Text(formatDuration(total), style: timeStyle),
             ],
           ),
         );
