@@ -191,7 +191,103 @@ void main() {
 
     expect(lastRequest().path, '/review/sessions/9/songs');
     expect(songs.single.artist, 'Celia Cruz');
-    expect(songs.single.url, 'https://open.spotify.com/track/abc');
+    expect(songs.single.audio.available, isTrue);
+    expect(songs.single.audio.format, 'mp3');
+    expect(songs.single.audio.duration, const Duration(seconds: 345));
+  });
+
+  test('fetchSongs survives a song without audio info', () async {
+    setUpWith(
+      (_) => (
+        status: 200,
+        body: {
+          'data': [
+            {'id': 6, 'title': 'Sin audio', 'artist': 'Nadie'},
+          ],
+        },
+      ),
+    );
+
+    final songs = await repository.fetchSongs(9);
+
+    expect(songs.single.audio.available, isFalse);
+    expect(songs.single.audio.duration, isNull);
+  });
+
+  test('fetchSession reads a session by id', () async {
+    setUpWith(
+      (_) => (
+        status: 200,
+        body: {
+          'data': reviewSessionJson(
+            nextStep: 'expired',
+            expired: true,
+            remainingSeconds: 0,
+            figureOptionsCount: 3,
+            figureSelectionCount: 1,
+            figureOptionsByLevel: true,
+            selectedFigures: [sampleFigureJson],
+          ),
+        },
+      ),
+    );
+
+    final session = await repository.fetchSession(9);
+
+    expect(lastRequest().method, 'GET');
+    expect(lastRequest().path, '/review/sessions/9');
+    expect(session.nextStep, ReviewNextStep.expired);
+    expect(session.figureOptionsCount, 3);
+    expect(session.figureSelectionCount, 1);
+    expect(session.figureOptionsByLevel, isTrue);
+    expect(session.selectedFigures, hasLength(1));
+  });
+
+  test('a session without the course settings uses the defaults', () async {
+    final json = reviewSessionJson()
+      ..remove('figure_options_count')
+      ..remove('figure_selection_count')
+      ..remove('figure_options_by_level');
+
+    final session = ReviewSession.fromJson(json);
+
+    expect(session.figureOptionsCount, 4);
+    expect(session.figureSelectionCount, 2);
+    expect(session.figureOptionsByLevel, isFalse);
+  });
+
+  test('fetchSongAudioUrl asks the library for a signed URL', () async {
+    setUpWith((_) => (status: 200, body: {'data': sampleSongAudioUrlJson}));
+
+    final audioUrl = await repository.fetchSongAudioUrl(5);
+
+    expect(lastRequest().method, 'POST');
+    expect(lastRequest().path, '/songs/5/audio-url');
+    expect(lastRequest().data, {'purpose': 'stream'});
+    expect(audioUrl.url, startsWith('https://r2.test/'));
+    expect(audioUrl.expiresAt, DateTime.utc(2026, 10, 25, 15));
+    expect(audioUrl.filename, 'la-vida-es-un-carnaval.mp3');
+
+    await repository.fetchSongAudioUrl(5, purpose: SongAudioPurpose.download);
+
+    expect(lastRequest().data, {'purpose': 'download'});
+  });
+
+  test('fetchSongs accepts a song without artist', () async {
+    setUpWith(
+      (_) => (
+        status: 200,
+        body: {
+          'data': [
+            {...sampleSongJson, 'artist': null},
+          ],
+        },
+      ),
+    );
+
+    final songs = await repository.fetchSongs(9);
+
+    expect(songs.single.artist, isNull);
   });
 
   test('completeSession returns the session and the new streak', () async {

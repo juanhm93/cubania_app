@@ -72,7 +72,21 @@ const sampleSongJson = <String, dynamic>{
   'id': 5,
   'title': 'La vida es un carnaval',
   'artist': 'Celia Cruz',
-  'audio_or_link_url': 'https://open.spotify.com/track/abc',
+  'audio': {
+    'available': true,
+    'format': 'mp3',
+    'size_bytes': 13789485,
+    'duration_seconds': 345,
+    'version': 1,
+  },
+};
+
+const sampleSongAudioUrlJson = <String, dynamic>{
+  'url': 'https://r2.test/la-vida-es-un-carnaval.mp3?X-Amz-Signature=abc',
+  'expires_at': '2026-10-25T15:00:00+00:00',
+  'size_bytes': 13789485,
+  'version': 1,
+  'filename': 'la-vida-es-un-carnaval.mp3',
 };
 
 Map<String, dynamic> reviewSessionJson({
@@ -83,17 +97,24 @@ Map<String, dynamic> reviewSessionJson({
   int answeredCount = 0,
   String? completedAt,
   List<Map<String, dynamic>> selectedFigures = const [],
+  int figureOptionsCount = 4,
+  int figureSelectionCount = 2,
+  bool figureOptionsByLevel = false,
+  String startedAt = '2026-10-25T14:00:00+00:00',
 }) {
   return {
     'id': id,
     'level_id': 3,
-    'started_at': '2026-10-25T14:00:00+00:00',
+    'started_at': startedAt,
     'expires_at': '2026-10-25T14:30:00+00:00',
     'duration_seconds': 1800,
     'remaining_seconds': remainingSeconds,
     'expired': expired,
     'completed_at': completedAt,
     'next_step': nextStep,
+    'figure_options_count': figureOptionsCount,
+    'figure_selection_count': figureSelectionCount,
+    'figure_options_by_level': figureOptionsByLevel,
     'quiz_max': 5,
     'quiz_answered_count': answeredCount,
     'level': sampleReviewLevelJson,
@@ -202,6 +223,11 @@ class FakeReviewRepository extends ReviewRepository {
   ReviewSession session = ReviewSession.fromJson(reviewSessionJson());
   ApiException? startError;
 
+  /// What `GET /review/sessions/{id}` answers; [session] when null.
+  ReviewSession? fetchedSession;
+  ApiException? fetchSessionError;
+  final List<int> fetchedSessionIds = [];
+
   List<ReviewFigure> figureOptions = [
     ReviewFigure.fromJson(sampleFigureJson),
     ReviewFigure.fromJson(sampleEarlierFigureJson),
@@ -209,6 +235,7 @@ class FakeReviewRepository extends ReviewRepository {
   ];
   ApiException? figureOptionsError;
   List<int>? selectedFigureIds;
+  ApiException? selectFiguresError;
   final List<int> viewedFigureIds = [];
 
   /// Answered in order by `fetchNextQuestion`; null (or running out) ends the quiz.
@@ -225,6 +252,8 @@ class FakeReviewRepository extends ReviewRepository {
   final List<int> answeredOptionIds = [];
 
   List<ReviewSong> songs = [ReviewSong.fromJson(sampleSongJson)];
+  int songsCalls = 0;
+  final List<({int songId, SongAudioPurpose purpose})> audioUrlRequests = [];
   ReviewStreak completedStreak = ReviewStreak.fromJson(
     reviewStreakJson(current: 4),
   );
@@ -244,6 +273,13 @@ class FakeReviewRepository extends ReviewRepository {
   }
 
   @override
+  Future<ReviewSession> fetchSession(int sessionId) async {
+    fetchedSessionIds.add(sessionId);
+    if (fetchSessionError != null) throw fetchSessionError!;
+    return fetchedSession ?? session;
+  }
+
+  @override
   Future<List<ReviewFigure>> fetchFigureOptions(int sessionId) async {
     if (figureOptionsError != null) throw figureOptionsError!;
     return figureOptions;
@@ -254,6 +290,7 @@ class FakeReviewRepository extends ReviewRepository {
     int sessionId,
     List<int> figureIds,
   ) async {
+    if (selectFiguresError != null) throw selectFiguresError!;
     selectedFigureIds = figureIds;
     return [
       for (final figure in figureOptions)
@@ -283,7 +320,19 @@ class FakeReviewRepository extends ReviewRepository {
   }
 
   @override
-  Future<List<ReviewSong>> fetchSongs(int sessionId) async => songs;
+  Future<List<ReviewSong>> fetchSongs(int sessionId) async {
+    songsCalls++;
+    return songs;
+  }
+
+  @override
+  Future<ReviewSongAudioUrl> fetchSongAudioUrl(
+    int songId, {
+    SongAudioPurpose purpose = SongAudioPurpose.stream,
+  }) async {
+    audioUrlRequests.add((songId: songId, purpose: purpose));
+    return ReviewSongAudioUrl.fromJson(sampleSongAudioUrlJson);
+  }
 
   @override
   Future<ReviewCompletion> completeSession(int sessionId) async {

@@ -1,6 +1,8 @@
 import 'package:cubania_app/app.dart';
 import 'package:cubania_app/core/storage/token_storage.dart';
 import 'package:cubania_app/features/auth/application/auth_controller.dart';
+import 'package:cubania_app/features/review/application/review_controller.dart';
+import 'package:cubania_app/features/review/data/review_local_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,8 @@ Widget _app({String? storedToken, FakeAuthRepository? repository}) {
       authRepositoryProvider.overrideWithValue(
         repository ?? FakeAuthRepository(),
       ),
+      reviewRepositoryProvider.overrideWithValue(FakeReviewRepository()),
+      reviewLocalStoreProvider.overrideWithValue(InMemoryReviewLocalStore()),
     ],
     child: const CubaniaApp(),
   );
@@ -59,8 +63,19 @@ void main() {
     expect(find.byKey(const Key('codeField')), findsOneWidget);
   });
 
-  testWidgets('opens the profile when a valid token is stored', (tester) async {
+  testWidgets('opens the review when a valid token is stored', (tester) async {
     await tester.pumpWidget(_app(storedToken: '12|secret'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tu repaso de hoy'), findsOneWidget);
+    expect(find.text('¡Hola, Ana!'), findsOneWidget);
+  });
+
+  testWidgets('the profile is one tab away', (tester) async {
+    await tester.pumpWidget(_app(storedToken: '12|secret'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Perfil'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mi perfil'), findsOneWidget);

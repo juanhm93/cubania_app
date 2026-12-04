@@ -42,8 +42,13 @@ lib/
   core/        config, cliente HTTP (Dio), errores, almacenamiento seguro del token, tema
   features/
     auth/      login por código: datos, estado (Riverpod) y pantallas
+    home/      pestañas de inicio (Repaso / Perfil)
+    review/    repaso diario: figuras con video, quiz, canciones y racha
     profile/   "Mi perfil"
 ```
+
+El repaso sigue el `next_step` que devuelve la API, así que cerrar la app o cambiar de
+pestaña retoma la sesión en el paso correcto.
 
 - Estado con `flutter_riverpod` (sin generación de código).
 - El token se guarda con `flutter_secure_storage` (Keychain / Keystore).

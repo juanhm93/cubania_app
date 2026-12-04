@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/cubania_logo.dart';
-import '../../profile/presentation/profile_screen.dart';
+import '../../home/presentation/home_shell.dart';
 import '../application/auth_controller.dart';
 import '../application/auth_state.dart';
 import 'login_screen.dart';
@@ -18,7 +18,7 @@ class AuthGate extends ConsumerWidget {
     return switch (authState) {
       AuthChecking() => const _SplashScreen(),
       AuthSignedOut(:final message) => LoginScreen(initialMessage: message),
-      AuthSignedIn(:final student) => ProfileScreen(student: student),
+      AuthSignedIn(:final student) => HomeShell(student: student),
       AuthRestoreFailed(:final message) => _RestoreFailedScreen(
         message: message,
         onRetry: () =>

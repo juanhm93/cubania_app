@@ -32,29 +32,18 @@ class ReviewLocked extends ReviewStage {
   const ReviewLocked();
 }
 
-class ReviewSelectingFigures extends ReviewStage {
-  const ReviewSelectingFigures({
-    required this.options,
-    this.selectedIds = const [],
+/// "¿Te animas al quiz?": the quiz is optional. [question] is already loaded
+/// for the "yes". The "no" is not saved, so resuming asks again.
+class ReviewQuizOffer extends ReviewStage {
+  const ReviewQuizOffer({
+    required this.question,
+    required this.answeredCount,
+    required this.quizMax,
   });
 
-  static const int figuresToChoose = 2;
-
-  final List<ReviewFigure> options;
-  final List<int> selectedIds;
-
-  /// Two figures, or all of them when fewer were offered.
-  int get requiredCount => min(figuresToChoose, options.length);
-
-  bool get canContinue => selectedIds.length == requiredCount;
-}
-
-/// Reviewing the chosen figures one by one; [index] points into
-/// [ReviewState.selectedFigures].
-class ReviewWatchingFigures extends ReviewStage {
-  const ReviewWatchingFigures(this.index);
-
-  final int index;
+  final QuizQuestion question;
+  final int answeredCount;
+  final int quizMax;
 }
 
 class ReviewAnsweringQuiz extends ReviewStage {
@@ -80,9 +69,91 @@ class ReviewAnsweringQuiz extends ReviewStage {
 
   bool get isAnswered => result != null;
 
+  /// The last question was answered: what follows are the figures.
+  bool get isLastQuestion => isAnswered && answeredCount >= quizMax;
+
   /// For "Pregunta x de y".
   int get questionNumber =>
       min(isAnswered ? answeredCount : answeredCount + 1, quizMax);
+}
+
+/// The figures offered from one level, for the by-level tabs.
+typedef FigureGroup = ({
+  int levelId,
+  String? levelName,
+  List<ReviewFigure> figures,
+});
+
+class ReviewSelectingFigures extends ReviewStage {
+  const ReviewSelectingFigures({
+    required this.options,
+    required this.selectionCount,
+    required this.byLevel,
+    required this.currentLevelId,
+    this.selectedIds = const [],
+  });
+
+  final List<ReviewFigure> options;
+
+  /// `figure_selection_count` of the session, as the server has it now.
+  final int selectionCount;
+
+  /// `figure_options_by_level`: the options come grouped by level.
+  final bool byLevel;
+
+  /// The student's level, to tell it apart from earlier ones.
+  final int currentLevelId;
+  final List<int> selectedIds;
+
+  /// The figures to choose: [selectionCount], or all of them when fewer were
+  /// offered. The server asks for exactly this many.
+  int get requiredCount => min(selectionCount, options.length);
+
+  /// With no options the student goes on to the music without choosing.
+  bool get canContinue =>
+      options.isEmpty || selectedIds.length == requiredCount;
+
+  /// The options grouped by level, in the order they came (current level
+  /// first, then the closest earlier ones).
+  List<FigureGroup> get groups {
+    final groups = <FigureGroup>[];
+    for (final figure in options) {
+      final index = groups.indexWhere(
+        (group) => group.levelId == figure.levelId,
+      );
+      if (index == -1) {
+        groups.add((
+          levelId: figure.levelId,
+          levelName: figure.levelName,
+          figures: [figure],
+        ));
+      } else {
+        groups[index].figures.add(figure);
+      }
+    }
+    return groups;
+  }
+
+  /// Tabs per level only make sense with more than one level.
+  bool get showsTabs => byLevel && groups.length > 1;
+
+  ReviewSelectingFigures withSelected(List<int> selectedIds) {
+    return ReviewSelectingFigures(
+      options: options,
+      selectionCount: selectionCount,
+      byLevel: byLevel,
+      currentLevelId: currentLevelId,
+      selectedIds: selectedIds,
+    );
+  }
+}
+
+/// Reviewing the chosen figures; [index] points into
+/// [ReviewState.selectedFigures]. The student can go back and forth.
+class ReviewWatchingFigures extends ReviewStage {
+  const ReviewWatchingFigures(this.index);
+
+  final int index;
 }
 
 /// The time ran out. Songs and finishing are still allowed if the student
@@ -136,11 +207,13 @@ class ReviewState {
   /// Shown above the current stage; cleared on the next action.
   final String? errorMessage;
 
-  /// The clock only matters while choosing and reviewing figures and in the quiz.
+  /// The clock only runs in the quiz and while choosing and reviewing figures.
+  /// The music and the end have no clock.
   bool get isTimed =>
+      stage is ReviewQuizOffer ||
+      stage is ReviewAnsweringQuiz ||
       stage is ReviewSelectingFigures ||
-      stage is ReviewWatchingFigures ||
-      stage is ReviewAnsweringQuiz;
+      stage is ReviewWatchingFigures;
 
   ReviewFigure? get currentFigure => switch (stage) {
     ReviewWatchingFigures(:final index) when index < selectedFigures.length =>

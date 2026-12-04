@@ -6,6 +6,9 @@ import '../domain/review_session.dart';
 import '../domain/review_song.dart';
 import '../domain/review_today.dart';
 
+/// What the signed audio URL is for.
+enum SongAudioPurpose { stream, download }
+
 /// A finished session plus the streak it counted towards.
 class ReviewCompletion {
   const ReviewCompletion({required this.session, required this.streak});
@@ -16,8 +19,8 @@ class ReviewCompletion {
 
 /// Calls to the review endpoints of the API v1 (`/review/*`).
 ///
-/// Every method throws [ApiException] on failure. The timed steps (figures and
-/// quiz) answer 410 once the session's time ran out.
+/// Every method throws [ApiException] on failure. The timed steps (quiz and
+/// figures) answer 410 once the session's time ran out.
 class ReviewRepository {
   ReviewRepository(this._dio);
 
@@ -38,7 +41,18 @@ class ReviewRepository {
     return ReviewSession.fromJson(body['data'] as Map<String, dynamic>);
   }
 
-  /// Up to four figures to choose from; empty when the level has none yet.
+  /// A session by id, even one that expired or was finished. It is how the
+  /// app finds a session that `/review/today` no longer returns (locked).
+  ///
+  /// Answers 403 when the session belongs to another student.
+  Future<ReviewSession> fetchSession(int sessionId) async {
+    final body = await _get('/review/sessions/$sessionId');
+
+    return ReviewSession.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  /// Up to `figure_options_count` figures (per level in by-level mode); empty
+  /// when the level has none yet. The first call fixes them for the session.
   Future<List<ReviewFigure>> fetchFigureOptions(int sessionId) async {
     final body = await _get('/review/sessions/$sessionId/figure-options');
 
@@ -88,6 +102,9 @@ class ReviewRepository {
   }
 
   /// Up to three songs. Works even after the session's time ran out.
+  ///
+  /// Calling it moves the session to the songs step: the figures can't be
+  /// seen again today.
   Future<List<ReviewSong>> fetchSongs(int sessionId) async {
     final body = await _get('/review/sessions/$sessionId/songs');
     final songs = body['data'] as List<dynamic>;
@@ -96,6 +113,19 @@ class ReviewRepository {
       for (final song in songs)
         ReviewSong.fromJson(song as Map<String, dynamic>),
     ];
+  }
+
+  /// A signed URL to a song's audio, from the song library. It expires (60
+  /// minutes to stream, 30 to download), so ask for it just before using it.
+  Future<ReviewSongAudioUrl> fetchSongAudioUrl(
+    int songId, {
+    SongAudioPurpose purpose = SongAudioPurpose.stream,
+  }) async {
+    final body = await _post('/songs/$songId/audio-url', {
+      'purpose': purpose.name,
+    });
+
+    return ReviewSongAudioUrl.fromJson(body['data'] as Map<String, dynamic>);
   }
 
   /// Counts the day in the streak. Allowed after the time ran out, as long as

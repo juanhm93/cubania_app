@@ -14,6 +14,12 @@ class CubaniaColors {
   static const Color blanco = Color(0xFFFCF9FD);
   static const Color negro = Color(0xFF12051A);
   static const Color gris = Color(0xFF1C0F24);
+
+  /// Correct answers in the review quiz.
+  static const Color verde = Color(0xFF2E7D32);
+
+  /// The streak's flame.
+  static const Color fuego = Color(0xFFFF8A3D);
 }
 
 class AppTheme {

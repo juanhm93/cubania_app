@@ -27,27 +27,30 @@ void main() {
     repository = AuthRepository(dio);
   }
 
-  test('requestCode sends the identifier and reads the code settings', () async {
-    setUpWith(
-      (_) => (
-        status: 202,
-        body: {
-          'message': 'Enviado',
-          'data': {'code_length': 6, 'expires_in_minutes': 10},
-        },
-      ),
-    );
+  test(
+    'requestCode sends the identifier and reads the code settings',
+    () async {
+      setUpWith(
+        (_) => (
+          status: 202,
+          body: {
+            'message': 'Enviado',
+            'data': {'code_length': 6, 'expires_in_minutes': 10},
+          },
+        ),
+      );
 
-    final result = await repository.requestCode(
-      const StudentIdentifier.dni('V-12345678'),
-    );
+      final result = await repository.requestCode(
+        const StudentIdentifier.dni('V-12345678'),
+      );
 
-    expect(result.codeLength, 6);
-    expect(result.expiresInMinutes, 10);
-    expect(adapter.requests.single.path, '/auth/request-code');
-    expect(adapter.requests.single.data, {'dni': 'V-12345678'});
-    expect(adapter.requests.single.headers['Accept'], 'application/json');
-  });
+      expect(result.codeLength, 6);
+      expect(result.expiresInMinutes, 10);
+      expect(adapter.requests.single.path, '/auth/request-code');
+      expect(adapter.requests.single.data, {'dni': 'V-12345678'});
+      expect(adapter.requests.single.headers['Accept'], 'application/json');
+    },
+  );
 
   test('verifyCode returns the session with the student profile', () async {
     setUpWith(
@@ -117,7 +120,10 @@ void main() {
     final student = await repository.fetchMe();
 
     expect(student.id, 42);
-    expect(adapter.requests.single.headers['Authorization'], 'Bearer 12|secret');
+    expect(
+      adapter.requests.single.headers['Authorization'],
+      'Bearer 12|secret',
+    );
   });
 
   test('a 401 on an authenticated request notifies the app', () async {
